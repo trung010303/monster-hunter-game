@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎮 Monster Hunter RPG - Fixed</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Roboto+Mono:wght@400;700&display=swap');
+
+        :root {
+            --primary: #00ff88;
+            --secondary: #ff006e;
+            --accent: #ffb703;
+            --dark: #0a0e27;
+            --text: #ffffff;
+        }
+
+        body {
+            font-family: 'Roboto Mono', monospace;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1a3e 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text);
+            overflow: hidden;
+            padding: 10px;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 1200px;
+            display: grid;
+            grid-template-columns: 1fr 280px;
+            gap: 15px;
+            align-items: start;
+        }
+
+        .game-canvas-wrapper {
+            position: relative;
+            background: #000;
+            border: 3px solid var(--primary);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.3);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            max-height: 600px;
+            background: #0a0e27;
+        }
+
+        .stats-panel {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid var(--primary);
+            border-radius: 8px;
+            padding: 15px;
+            color: var(--text);
+        }
+
+        .stat-name {
+            font-family: 'Orbitron', monospace;
+            font-size: 14px;
+            color: var(--primary);
+            font-weight: 700;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .level-display {
+            font-size: 24px;
+            color: var(--accent);
+            font-weight: 900;
+        }
+
+        .stat-bar {
+            width: 100%;
+            height: 20px;
+            background: #1a1a2e;
+            border: 1px solid var(--primary);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .stat-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 4px;
+            font-size: 10px;
+            color: #000;
+            font-weight: bold;
+        }
+
+        .stat-item {
+            margin-bottom: 12px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text);
+            opacity: 0.7;
+            margin-bottom: 3px;
+        }
+
+        .section-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 12px;
+            color: var(--secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 15px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid var(--secondary);
+            padding-bottom: 8px;
+        }
+
+        .hud-bottom {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid var(--primary);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            z-index: 100;
+        }
+
+        .game-state {
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        .info-text {
+            color: var(--primary);
+            font-size: 11px;
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+
+        .controls {
+            text-align: center;
+            margin-top: 15px;
+            font-size: 11px;
+            padding: 10px;
+            background: rgba(255, 20, 147, 0.1);
+            border: 1px solid var(--secondary);
+            border-radius: 5px;
+        }
+
+        .key {
+            display: inline-block;
+            background: var(--secondary);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            margin: 0 2px;
+            font-weight: 700;
+            font-size: 10px;
+        }
+
+        .inventory {
+            font-size: 11px;
+            line-height: 1.8;
+            color: var(--accent);
+        }
+
+        .stats-display {
+            font-size: 11px;
+            line-height: 1.8;
+        }
+
+        .stats-display div {
+            color: var(--primary);
+        }
+
+        .stats-display span {
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        @media (max-width: 1000px) {
+            .game-container {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-panel {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-canvas-wrapper">
+            <canvas id="gameCanvas" width="1200" height="600"></canvas>
+            <div class="hud-bottom">
+                <div class="game-state" id="gameStatus">Game: RUNNING ▶️</div>
+                <div class="info-text" id="infoText">WASD/Arrow: Move | SPACE: Attack | E: Eat | R: Restart</div>
+            </div>
+        </div>
+
+        <div class="stats-panel">
+            <div>
+                <div class="stat-name">⚔️ PLAYER</div>
+                <div style="margin-bottom: 10px;">
+                    <div style="margin-bottom: 8px;">
+                        <div class="level-display" id="levelDisplay">1</div>
+                        <div class="stat-label">EXP:</div>
+                        <div class="stat-bar">
+                            <div class="stat-fill" id="expBar" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="stat-item">
+                        <div class="stat-label">HP:</div>
+                        <div class="stat-bar">
+                            <div class="stat-fill" id="hpBar" style="width: 100%; background: linear-gradient(90deg, #ff0000, #ff6666)"></div>
+                        </div>
+                        <span id="hpText">100/100</span>
+                    </div>
+
+                    <div class="stat-item">
+                        <div class="stat-label">ATK: <span id="atkText">10</span></div>
+                    </div>
+
+                    <div class="stat-item">
+                        <div class="stat-label">DEF: <span id="defText">5</span></div>
+                    </div>
+
+                    <div class="stat-item">
+                        <div class="stat-label">KILLS: <span id="killsText">0</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section-title">📦 INVENTORY</div>
+            <div class="inventory" id="inventory">
+                Food: 0
+            </div>
+
+            <div class="section-title">📊 STATS</div>
+            <div class="stats-display">
+                <div>Speed: <span id="speedText">3</span></div>
+                <div>Range: <span id="rangeText">35</span>px</div>
+                <div>Time: <span id="timeText">0:00</span></div>
+            </div>
+
+            <div class="controls">
+                <div style="margin-bottom: 8px;">
+                    <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> Move
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <span class="key">SPACE</span> Attack
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <span class="key">E</span> Eat Food
+                </div>
+                <div>
+                    <span class="key">R</span> Restart
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============ GAME CONFIG ============
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const GAME_WIDTH = canvas.width;
+        const GAME_HEIGHT = canvas.height;
+
+        // ============ PLAYER CLASS ============
+        class Player {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.width = 20;
+                this.height = 20;
+                this.speed = 3;
+                this.vx = 0;
+                this.vy = 0;
+
+                this.level = 1;
+                this.exp = 0;
+                this.expRequired = 100;
+                this.hp = 100;
+                this.maxHp = 100;
+                this.atk = 10;
+                this.def = 5;
+                this.kills = 0;
+
+                this.food = 0;
+                this.inventory = [];
+                this.attacking = false;
+                this.attackCooldown = 0;
+            }
+
+            update(keys) {
+                this.vx = 0;
+                this.vy = 0;
+
+                if (keys['w'] || keys['arrowup']) this.vy -= this.speed;
+                if (keys['s'] || keys['arrowdown']) this.vy += this.speed;
+                if (keys['a'] || keys['arrowleft']) this.vx -= this.speed;
+                if (keys['d'] || keys['arrowright']) this.vx += this.speed;
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                this.x = Math.max(0, Math.min(this.x, GAME_WIDTH - this.width));
+                this.y = Math.max(0, Math.min(this.y, GAME_HEIGHT - this.height));
+
+                if (this.attackCooldown > 0) this.attackCooldown--;
+            }
+
+            attack() {
+                if (this.attackCooldown === 0) {
+                    this.attacking = true;
+                    this.attackCooldown = 15;
+                    return true;
+                }
+                return false;
+            }
+
+            takeDamage(damage) {
+                const actualDamage = Math.max(1, damage - this.def);
+                this.hp -= actualDamage;
+                return actualDamage;
+            }
+
+            heal(amount) {
+                this.hp = Math.min(this.maxHp, this.hp + amount);
+            }
+
+            addExp(amount) {
+                this.exp += amount;
+                if (this.exp >= this.expRequired) {
+                    this.levelUp();
+                }
+            }
+
+            levelUp() {
+                this.level++;
+                this.exp = 0;
+                this.expRequired = Math.floor(this.expRequired * 1.2);
+                this.maxHp += 10;
+                this.hp = this.maxHp;
+                this.atk += 5;
+                this.def += 2;
+                this.speed += 0.2;
+                return true;
+            }
+
+            draw(ctx) {
+                ctx.fillStyle = '#00ff88';
+                ctx.shadowColor = '#00ff88';
+                ctx.shadowBlur = 15;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                ctx.shadowBlur = 0;
+
+                if (this.attacking) {
+                    ctx.strokeStyle = '#ffff00';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.width/2, this.y + this.height/2, 35, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(this.x - 5, this.y - 10, 30, 4);
+                ctx.fillStyle = '#00ff00';
+                const hpPercent = this.hp / this.maxHp;
+                ctx.fillRect(this.x - 5, this.y - 10, 30 * hpPercent, 4);
+            }
+        }
+
+        // ============ MONSTER CLASS ============
+        class Monster {
+            constructor(x, y, level = 1) {
+                this.x = x;
+                this.y = y;
+                this.width = 18;
+                this.height = 18;
+                this.speed = 1 + level * 0.3;
+                this.level = level;
+                this.hp = 30 + level * 10;
+                this.maxHp = this.hp;
+                this.atk = 5 + level * 2;
+                this.exp = 50 * level;
+                this.range = 80;
+                this.attackCooldown = 0;
+            }
+
+            update(playerX, playerY) {
+                const dx = playerX - this.x;
+                const dy = playerY - this.y;
+                const distance = Math.sqrt(dx*dx + dy*dy);
+
+                if (distance > 0) {
+                    this.x += (dx / distance) * this.speed;
+                    this.y += (dy / distance) * this.speed;
+                }
+
+                if (this.attackCooldown > 0) this.attackCooldown--;
+            }
+
+            canAttack(playerX, playerY) {
+                const dx = playerX - this.x;
+                const dy = playerY - this.y;
+                const distance = Math.sqrt(dx*dx + dy*dy);
+                return distance < this.range && this.attackCooldown === 0;
+            }
+
+            attack() {
+                this.attackCooldown = 30;
+                return this.atk;
+            }
+
+            takeDamage(damage) {
+                this.hp -= damage;
+                return this.hp <= 0;
+            }
+
+            draw(ctx) {
+                ctx.fillStyle = '#ff1493';
+                ctx.shadowColor = '#ff1493';
+                ctx.shadowBlur = 10;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                ctx.shadowBlur = 0;
+
+                ctx.fillStyle = '#ffb703';
+                ctx.font = 'bold 10px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('L' + this.level, this.x + this.width/2, this.y + this.height + 8);
+
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(this.x - 5, this.y - 8, 28, 3);
+                ctx.fillStyle = '#00ff00';
+                const hpPercent = this.hp / this.maxHp;
+                ctx.fillRect(this.x - 5, this.y - 8, 28 * hpPercent, 3);
+            }
+        }
+
+        // ============ BOSS CLASS ============
+        class Boss {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.width = 40;
+                this.height = 40;
+                this.speed = 2;
+                this.level = 10;
+                this.hp = 500;
+                this.maxHp = 500;
+                this.atk = 30;
+                this.exp = 1000;
+                this.range = 100;
+                this.attackCooldown = 0;
+                this.pattern = 0;
+                this.patternTimer = 0;
+            }
+
+            update(playerX, playerY) {
+                this.patternTimer++;
+
+                if (this.patternTimer < 60) {
+                    const dx = playerX - this.x;
+                    const dy = playerY - this.y;
+                    const distance = Math.sqrt(dx*dx + dy*dy);
+                    if (distance > 0) {
+                        this.x += (dx / distance) * this.speed;
+                        this.y += (dy / distance) * this.speed;
+                    }
+                } else if (this.patternTimer < 120) {
+                    const angle = this.patternTimer / 120 * Math.PI * 2;
+                    this.x = playerX + Math.cos(angle) * 150;
+                    this.y = playerY + Math.sin(angle) * 150;
+                } else {
+                    this.patternTimer = 0;
+                }
+
+                this.x = Math.max(0, Math.min(this.x, GAME_WIDTH - this.width));
+                this.y = Math.max(0, Math.min(this.y, GAME_HEIGHT - this.height));
+
+                if (this.attackCooldown > 0) this.attackCooldown--;
+            }
+
+            canAttack(playerX, playerY) {
+                const dx = playerX - this.x;
+                const dy = playerY - this.y;
+                const distance = Math.sqrt(dx*dx + dy*dy);
+                return distance < this.range && this.attackCooldown === 0;
+            }
+
+            attack() {
+                this.attackCooldown = 40;
+                return this.atk;
+            }
+
+            takeDamage(damage) {
+                this.hp -= damage;
+                return this.hp <= 0;
+            }
+
+            draw(ctx) {
+                ctx.fillStyle = '#ff0000';
+                ctx.shadowColor = '#ff0000';
+                ctx.shadowBlur = 25;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                ctx.shadowBlur = 0;
+
+                ctx.fillStyle = '#ffff00';
+                ctx.fillRect(this.x + 8, this.y + 8, 6, 6);
+                ctx.fillRect(this.x + 26, this.y + 8, 6, 6);
+
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(this.x - 10, this.y - 15, 60, 4);
+                ctx.fillStyle = '#00ff00';
+                const hpPercent = this.hp / this.maxHp;
+                ctx.fillRect(this.x - 10, this.y - 15, 60 * hpPercent, 4);
+
+                ctx.fillStyle = '#ffff00';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('BOSS', this.x + this.width/2, this.y + this.height + 15);
+            }
+        }
+
+        // ============ FOOD CLASS ============
+        class Food {
+            constructor(x, y, type = 'normal') {
+                this.x = x;
+                this.y = y;
+                this.width = 10;
+                this.height = 10;
+                this.type = type;
+                this.hp = type === 'golden' ? 50 : 20;
+            }
+
+            draw(ctx) {
+                if (this.type === 'golden') {
+                    ctx.fillStyle = '#ffff00';
+                    ctx.shadowColor = '#ffff00';
+                    ctx.shadowBlur = 15;
+                } else {
+                    ctx.fillStyle = '#ff6b00';
+                    ctx.shadowColor = '#ff6b00';
+                    ctx.shadowBlur = 8;
+                }
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        // ============ GAME STATE ============
+        let gameState = {
+            player: new Player(GAME_WIDTH / 2, GAME_HEIGHT / 2),
+            monsters: [],
+            foods: [],
+            boss: null,
+            bossDefeated: false,
+            gameOver: false,
+            gameWon: false,
+            monsterSpawnCounter: 0,
+            foodSpawnCounter: 0,
+            startTime: Date.now()
+        };
+
+        let keys = {};
+
+        // ============ INPUT HANDLING ============
+        window.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+
+            if (e.code === 'Space') {
+                gameState.player.attack();
+            }
+            if (e.key === 'e' || e.key === 'E') {
+                eatFood();
+            }
+            if (e.key === 'r' || e.key === 'R') {
+                restartGame();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        // ============ GAME FUNCTIONS ============
+        function eatFood() {
+            if (gameState.player.food > 0) {
+                gameState.player.food--;
+                gameState.player.heal(30);
+            }
+        }
+
+        function restartGame() {
+            gameState.player = new Player(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+            gameState.monsters = [];
+            gameState.foods = [];
+            gameState.boss = null;
+            gameState.bossDefeated = false;
+            gameState.gameOver = false;
+            gameState.gameWon = false;
+            gameState.monsterSpawnCounter = 0;
+            gameState.foodSpawnCounter = 0;
+            gameState.startTime = Date.now();
+            console.log('🔄 Game Restarted!');
+        }
+
+        function spawnMonsters() {
+            gameState.monsterSpawnCounter++;
+            const monsterLevel = Math.min(gameState.player.level + 2, 20);
+
+            if (gameState.monsterSpawnCounter > 60 && gameState.monsters.length < 5) {
+                const x = Math.random() * (GAME_WIDTH - 40) + 20;
+                const y = Math.random() > 0.5 ? 20 : GAME_HEIGHT - 40;
+                gameState.monsters.push(new Monster(x, y, monsterLevel));
+                gameState.monsterSpawnCounter = 0;
+            }
+
+            if (gameState.player.level >= 10 && !gameState.boss && !gameState.bossDefeated) {
+                gameState.boss = new Boss(GAME_WIDTH / 2, 50);
+            }
+        }
+
+        function spawnFood() {
+            gameState.foodSpawnCounter++;
+
+            if (gameState.foodSpawnCounter > 120) {
+                const type = Math.random() > 0.8 ? 'golden' : 'normal';
+                const x = Math.random() * (GAME_WIDTH - 20) + 10;
+                const y = Math.random() * (GAME_HEIGHT - 20) + 10;
+                gameState.foods.push(new Food(x, y, type));
+                gameState.foodSpawnCounter = 0;
+            }
+        }
+
+        function checkCollisions() {
+            const player = gameState.player;
+
+            gameState.foods = gameState.foods.filter(food => {
+                const dist = Math.hypot(food.x - player.x, food.y - player.y);
+                if (dist < 25) {
+                    player.food++;
+                    player.heal(food.hp);
+                    return false;
+                }
+                return true;
+            });
+
+            gameState.monsters = gameState.monsters.filter(monster => {
+                const dist = Math.hypot(monster.x - player.x, monster.y - player.y);
+
+                if (monster.canAttack(player.x, player.y)) {
+                    const damage = monster.attack();
+                    player.takeDamage(damage);
+                }
+
+                if (player.attacking && dist < 40) {
+                    const damage = player.atk + Math.floor(Math.random() * 5);
+                    if (monster.takeDamage(damage)) {
+                        player.addExp(monster.exp);
+                        player.kills++;
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+
+            if (gameState.boss) {
+                const bDist = Math.hypot(gameState.boss.x - player.x, gameState.boss.y - player.y);
+
+                if (gameState.boss.canAttack(player.x, player.y)) {
+                    const damage = gameState.boss.attack();
+                    player.takeDamage(damage);
+                }
+
+                if (player.attacking && bDist < 50) {
+                    const damage = player.atk + Math.floor(Math.random() * 10);
+                    if (gameState.boss.takeDamage(damage)) {
+                        player.addExp(gameState.boss.exp);
+                        player.kills++;
+                        gameState.bossDefeated = true;
+                        gameState.gameWon = true;
+                    }
+                }
+            }
+
+            if (player.hp <= 0) {
+                gameState.gameOver = true;
+            }
+        }
+
+        // ============ RENDERING ============
+        function draw() {
+            ctx.fillStyle = '#0a0e27';
+            ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+            ctx.strokeStyle = '#1a2340';
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i < GAME_WIDTH; i += 50) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, GAME_HEIGHT);
+                ctx.stroke();
+            }
+            for (let i = 0; i < GAME_HEIGHT; i += 50) {
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(GAME_WIDTH, i);
+                ctx.stroke();
+            }
+
+            gameState.foods.forEach(f => f.draw(ctx));
+            gameState.monsters.forEach(m => m.draw(ctx));
+            if (gameState.boss) gameState.boss.draw(ctx);
+            gameState.player.draw(ctx);
+
+            ctx.fillStyle = '#ffb703';
+            ctx.font = 'bold 14px Orbitron';
+            ctx.textAlign = 'right';
+            ctx.fillText(`Monsters: ${gameState.monsters.length} | Food: ${gameState.player.food}`, GAME_WIDTH - 20, 30);
+
+            if (gameState.gameOver) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+                ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+                ctx.fillStyle = '#ff0000';
+                ctx.font = 'bold 60px Orbitron';
+                ctx.textAlign = 'center';
+                ctx.fillText('GAME OVER', GAME_WIDTH / 2, GAME_HEIGHT / 2 - 40);
+                ctx.font = 'bold 24px Orbitron';
+                ctx.fillStyle = '#ffff00';
+                ctx.fillText(`Level: ${gameState.player.level} | Kills: ${gameState.player.kills}`, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 20);
+                ctx.font = 'bold 20px Orbitron';
+                ctx.fillStyle = '#00ff88';
+                ctx.fillText('Press R to Restart', GAME_WIDTH / 2, GAME_HEIGHT / 2 + 70);
+            }
+
+            if (gameState.gameWon) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+                ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+                ctx.fillStyle = '#00ff88';
+                ctx.font = 'bold 60px Orbitron';
+                ctx.textAlign = 'center';
+                ctx.fillText('VICTORY!', GAME_WIDTH / 2, GAME_HEIGHT / 2 - 50);
+                ctx.font = 'bold 24px Orbitron';
+                ctx.fillStyle = '#ffb703';
+                ctx.fillText(`Level: ${gameState.player.level} | Kills: ${gameState.player.kills}`, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 10);
+                ctx.font = 'bold 20px Orbitron';
+                ctx.fillStyle = '#ffff00';
+                ctx.fillText('Press R to Restart', GAME_WIDTH / 2, GAME_HEIGHT / 2 + 60);
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('levelDisplay').textContent = gameState.player.level;
+            document.getElementById('hpText').textContent = `${gameState.player.hp}/${gameState.player.maxHp}`;
+            document.getElementById('hpBar').style.width = (gameState.player.hp / gameState.player.maxHp * 100) + '%';
+            document.getElementById('expBar').style.width = (gameState.player.exp / gameState.player.expRequired * 100) + '%';
+            document.getElementById('atkText').textContent = gameState.player.atk;
+            document.getElementById('defText').textContent = gameState.player.def;
+            document.getElementById('killsText').textContent = gameState.player.kills;
+            document.getElementById('speedText').textContent = gameState.player.speed.toFixed(1);
+            document.getElementById('inventory').textContent = `Food: ${gameState.player.food}`;
+
+            const elapsed = Math.floor((Date.now() - gameState.startTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            document.getElementById('timeText').textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+            let status = 'Game: RUNNING ▶️';
+            if (gameState.gameOver) status = 'Game: OVER ❌ (Press R)';
+            if (gameState.gameWon) status = 'Game: WON ✅ (Press R)';
+            document.getElementById('gameStatus').textContent = status;
+
+            if (gameState.boss && !gameState.bossDefeated) {
+                document.getElementById('infoText').textContent = '⚠️ BOSS DETECTED! Prepare for battle!';
+            }
+        }
+
+        // ============ MAIN GAME LOOP ============
+        function gameLoop() {
+            if (!gameState.gameOver && !gameState.gameWon) {
+                gameState.player.update(keys);
+                spawnMonsters();
+                spawnFood();
+
+                gameState.monsters.forEach(m => m.update(gameState.player.x, gameState.player.y));
+                if (gameState.boss) {
+                    gameState.boss.update(gameState.player.x, gameState.player.y);
+                }
+
+                checkCollisions();
+            }
+
+            draw();
+            updateUI();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start game
+        gameLoop();
+    </script>
+</body>
+</html>
